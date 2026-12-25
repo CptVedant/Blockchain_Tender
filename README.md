@@ -2,49 +2,51 @@
 
 OpenTender is a hackathon prototype for sealed bidding on public works. A contractor commits to a price by submitting a hash. After bidding closes, the contractor reveals the amount and secret. The contract can then check the reveal against the original commitment before the award.
 
-## Run the demo
+## Run a local blockchain
 
-Use Node.js 22.12+ and npm. The sample registry, ledger and hash calculator work without credentials or a blockchain node.
+Use Node.js 22.13+ and npm. From the project directory, start a disposable Hardhat network in one terminal.
 
 ```sh
-git clone https://github.com/CptVedant/Blockchain_Tender.git
-cd Blockchain_Tender
 npm ci
-npm run dev
+npm run chain
 ```
 
-Open the local URL printed by Vite.
+In a second terminal, deploy [OpenTender.sol](contracts/OpenTender.sol) and start the web app.
 
-1. In **Current Tenders**, search for `NHAI` or `NIT-2024-NHAI-772`. Change the phase to see how the totals respond, then clear the filters.
-2. Open a sample tender to inspect its deadlines and bid history. Sample dates and ledger entries come from [the fixture data](src/lib/tenders.ts).
-3. In **Verify Hash**, enter a sample amount and secret. Copy the computed hash into the comparison field, then change one character in the secret to see the mismatch.
-4. Open **Public Ledger** to explore the example event history.
+```sh
+npm run dev:chain
+```
 
-## Optional integrations
+Open the URL printed by Vite. Look for chain 31337 and an advancing block number. The app uses Hardhat account 0 as the administrator and accounts 1 through 3 as test vendors. The node listens on 127.0.0.1:8545. These unlocked accounts are for synthetic bids on an isolated development network. No Firebase credentials, private key files or wallet extension are needed for this demo.
 
-Copy only the settings you need from [.env.example](.env.example) into an ignored `.env` file. Restart Vite after changes. Use disposable development accounts and keep private keys server-side. Variables beginning with `VITE_` are public.
+Each run of `dev:chain` deploys a new contract. Restarting the node clears its in-memory chain. For an offline tour, `npm run dev` without configuration shows read-only sample records.
 
-| Feature | Configuration |
-| --- | --- |
-| Sign-in and vendor profiles | Set all six `VITE_FIREBASE_*` values from a Firebase web app. Enable email/password authentication and configure Firestore for the `vendorProfiles` collection. Set `VITE_ADMIN_EMAIL` for the admin UI. |
-| Chain reads | Set `ADMIN_RPC_URL` and `VITE_CONTRACT_ADDRESS` for a compatible multi-tender deployment. The default RPC endpoint is `http://127.0.0.1:8545`. |
-| Local test transactions | The server uses `ADMIN_PRIVATE_KEY` to create and finalize tenders and `VENDOR_PRIVATE_KEY` to commit and reveal bids. |
+## Try a complete award
 
-The [server adapter](src/lib/admin-server.ts) expects a multi-tender contract with methods such as `getTenderCount`, `createTender` and `submitCommitment`. The included [Solidity example](contracts/TenderCommitReveal.sol) manages one tender per deployment and has a different interface. The matching multi-tender deployment tooling is outside this repository.
+1. Open **Admin**. Create a tender with a budget of 2000000 whole rupees and 120 seconds for each window. Fill in the title, department, category and specification CID. The demo accepts placeholder document references such as `demo-spec`. It stores references only.
+2. Open **Current Tenders** and select the new on-chain record. Choose Vendor 1, enter 18.25 lakhs and a technical document reference, then generate and save the secret before committing. Repeat as Vendor 2 with a different quote and secret.
+3. Open **Public Ledger**. Each BidCommitted event shows the bidder address, commitment and tender reference. Use those values, the amount and the original secret in **Verify Hash** to check the digest locally.
+4. When the commit window closes, return to the same tender. Reveal each bid using its original vendor, amount and secret. The table ranks confirmed reveals by price.
+5. Once the reveal deadline passes, select **Finalize and Award** in **Admin**. Check the winning address, amount and block on the tender page and the TenderAwarded event in the ledger.
 
-## Prototype limits
+## How it works
 
-- The browser calculator uses SHA-256 over the trimmed text `amount:secret`. The vendor server uses Keccak-256 over the tender number, vendor address, amount and salt. The calculator checks sample hashes only.
-- The server receives the bid and secret and signs with shared development keys. The write handlers need server-side identity and role checks before public use. Keep this workflow on a private test network with synthetic bids.
-- Connected tenders provide counts and award data. Individual revealed prices can be unavailable. The ledger page uses sample events even when a node is connected.
+- [Browser transactions](src/lib/blockchain.ts) convert lakhs to whole rupees using five decimal places. The commitment is Keccak-256 over the packed tender ID, bidder address, rupee amount and 32-byte salt. A 32-byte hex secret is used directly. Other strings are hashed as UTF-8. Only the digest and technical document reference are sent at commit time.
+- Solidity enforces the deadlines, one commitment per vendor per tender, and authority-only creation and finalization. An invalid reveal reverts and can be retried inside the window. The lowest valid quote wins. Equal quotes favor the first confirmed reveal. A tender with no valid reveals stays unawarded.
+- [Server reads](src/lib/admin-server.ts) use contract state and logs at the same block. The public ledger reads contract events when connected. The home page illustrates the workflow with samples.
+- The original [single-tender example](contracts/TenderCommitReveal.sol) is separate. The integrated contract covers procurement through award. Milestone payments are illustrative sample data.
 
-## Development
+## Optional configuration
 
-The app uses React, TypeScript, TanStack Start, Tailwind CSS, Firebase and ethers. Routes live in [src/routes](src/routes), with shared UI in [src/components](src/components).
+For an existing local OpenTender deployment, set `VITE_CONTRACT_ADDRESS` and `ADMIN_RPC_URL` in an ignored `.env` file and run `npm run dev`. Use MetaMask on the same local chain (31337) with the deployment account for admin actions and distinct test accounts for bidding. The server only reads data. Keep private keys out of the app.
 
-| Command | Purpose |
-| --- | --- |
-| `npm run dev` | Start the development server |
-| `npm run lint` | Run ESLint |
-| `npm run build` | Build the client and server bundles |
-| `npm run preview` | Preview the build locally |
+Firebase sign-in and vendor profiles are optional. See [.env.example](.env.example) for the web configuration. Enable email/password authentication, configure Firestore access for vendorProfiles and set VITE_ADMIN_EMAIL for the admin screen. The smart contract checks the signing account independently. All VITE_ variables are public.
+
+## Checks
+
+| Command                                | Purpose                                                                                                                                      |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run test:chain`                   | Compile locally and exercise two tenders, three vendors, deadlines, authorization, retry, tie handling and finalization on an isolated chain |
+| `npx tsc --noEmit --incremental false` | Check TypeScript                                                                                                                             |
+| `npm run lint`                         | Run ESLint                                                                                                                                   |
+| `npm run build`                        | Build the TanStack Start client and server                                                                                                   |

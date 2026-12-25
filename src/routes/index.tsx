@@ -24,7 +24,7 @@ const STEPS = [
   {
     n: "01",
     title: "Hash Submission",
-    body: "The demo server combines the bid amount, a secret and the bidder and tender identifiers. It submits the resulting hash to the contract.",
+    body: "The bidder's browser combines the bid amount, a secret and the bidder and tender identifiers. It submits the resulting hash to the contract.",
   },
   {
     n: "02",

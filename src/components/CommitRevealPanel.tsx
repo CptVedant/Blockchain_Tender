@@ -1,8 +1,14 @@
 import { Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
-import { buildPreimage, computeCommitment } from "@/lib/commit-hash";
+import { useState } from "react";
+import { parseUnits } from "ethers";
 import { useFirebaseAuth } from "@/hooks/useFirebaseAuth";
-import { finalizeTenderAsAdmin, revealBidAsVendor, submitBidAsVendor } from "@/lib/admin-server";
+import {
+  connectWallet,
+  localDemo,
+  submitSealedBid,
+  revealSealedBid,
+  generateSecretSalt,
+} from "@/lib/blockchain";
 import type { Tender } from "@/lib/tenders";
 
 export function CommitRevealPanel({ tender }: { tender: Tender }) {
@@ -10,28 +16,18 @@ export function CommitRevealPanel({ tender }: { tender: Tender }) {
   const [amount, setAmount] = useState("");
   const [secret, setSecret] = useState("");
   const [technicalDocumentCid, setTechnicalDocumentCid] = useState("");
-  const [hash, setHash] = useState("");
+  const [account, setAccount] = useState(1);
   const [submitted, setSubmitted] = useState(false);
   const { user, isLoading } = useFirebaseAuth();
-  const [isFinalizing, setIsFinalizing] = useState(false);
-  const [finalizeStatus, setFinalizeStatus] = useState<string | null>(null);
   const [transactionStatus, setTransactionStatus] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  useEffect(() => {
-    if (!amount && !secret) {
-      setHash("");
-      return;
-    }
-    let active = true;
-    computeCommitment(amount, secret).then((h) => {
-      if (active) setHash(h);
-    });
-    return () => {
-      active = false;
-    };
-  }, [amount, secret]);
-
+  if (!tender.id.startsWith("chain-"))
+    return (
+      <p className="rounded-xl bg-card p-6">
+        Sample tender. Open an on-chain record to submit a bid.
+      </p>
+    );
   if (tender.phase === "awarded") {
     return (
       <div className="rounded-2xl border border-hairline bg-card p-8">
@@ -57,53 +53,15 @@ export function CommitRevealPanel({ tender }: { tender: Tender }) {
       );
     }
 
-    const adminEmail = (
-      import.meta.env["VITE_ADMIN_EMAIL"] ?? "admin@opentender.local"
-    ).toLowerCase();
-    const isAdmin = user?.email?.toLowerCase() === adminEmail;
-
-    async function finalize() {
-      setIsFinalizing(true);
-      setFinalizeStatus(null);
-      try {
-        const result = await finalizeTenderAsAdmin({ data: { tenderId: tender.id } });
-        setFinalizeStatus(`Tender awarded. Transaction: ${result.transactionHash}`);
-      } catch (error) {
-        setFinalizeStatus(error instanceof Error ? error.message : "Finalization failed.");
-      } finally {
-        setIsFinalizing(false);
-      }
-    }
-
     return (
-      <div className="rounded-2xl bg-gov-deep p-8 text-gov-deep-foreground shadow-lift">
-        <h3 className="mb-2 text-2xl font-bold">Ready for Award</h3>
-        <p className="mb-6 text-sm text-gov-deep-foreground/60">
-          The reveal deadline has passed. The contract will award the highest valid
-          technically-qualified bid.
-        </p>
-        {isAdmin ? (
-          <button
-            type="button"
-            disabled={isFinalizing}
-            onClick={finalize}
-            className="w-full rounded-lg bg-gov-accent py-3 text-sm font-semibold text-gov-accent-foreground disabled:opacity-50"
-          >
-            {isFinalizing ? "Finalizing…" : "Finalize and Award Tender"}
-          </button>
-        ) : (
-          <p className="text-sm text-gov-deep-foreground/60">
-            An administrator must finalize this tender.
-          </p>
-        )}
-        {finalizeStatus && (
-          <p className="mt-4 break-all text-xs text-gov-trust">{finalizeStatus}</p>
-        )}
-      </div>
+      <Link className="block rounded-xl bg-gov-deep text-gov-deep-foreground p-6" to="/admin">
+        Open the admin portal to award the lowest valid bid
+      </Link>
     );
   }
 
-  if (!isReveal && isLoading) {
+  const requiresLogin = !localDemo && Boolean(import.meta.env["VITE_FIREBASE_API_KEY"]);
+  if (requiresLogin && isLoading) {
     return (
       <div className="rounded-2xl bg-gov-deep p-8 text-gov-deep-foreground shadow-lift">
         <h3 className="mb-2 text-2xl font-bold">Submit Sealed Bid</h3>
@@ -114,7 +72,7 @@ export function CommitRevealPanel({ tender }: { tender: Tender }) {
     );
   }
 
-  if (!isReveal && !user) {
+  if (requiresLogin && !user) {
     return (
       <div className="rounded-2xl bg-gov-deep p-8 text-gov-deep-foreground shadow-lift">
         <h3 className="mb-2 text-2xl font-bold">Sign in to submit</h3>
@@ -140,28 +98,29 @@ export function CommitRevealPanel({ tender }: { tender: Tender }) {
     setIsSubmitting(true);
     setTransactionStatus(null);
     try {
+      const value = parseUnits(amount.trim(), 5);
+      if (value <= 0n) throw new Error("Enter a positive quote in lakhs.");
+      const { signer, address } = await connectWallet(account);
+      const id = tender.id.slice(6);
       if (isReveal) {
-        const result = await revealBidAsVendor({
-          data: { tenderId: tender.id, bidAmount: amount, secretSalt: secret },
-        });
-        setTransactionStatus(`Reveal confirmed: ${result.transactionHash}`);
+        const tx = await revealSealedBid(signer, id, value.toString(), secret);
+        setTransactionStatus("Reveal confirmed: " + tx);
       } else {
-        const result = await submitBidAsVendor({
-          data: {
-            tenderId: tender.id,
-            bidAmount: amount,
-            secretSalt: secret,
-            technicalDocumentCid,
-          },
-        });
-        if (user?.displayName && result.vendorAddress) {
+        const result = await submitSealedBid(
+          signer,
+          id,
+          value.toString(),
+          secret,
+          technicalDocumentCid.trim(),
+        );
+        if (user?.displayName && address) {
           try {
             const [{ firestore }, { doc, setDoc }] = await Promise.all([
               import("@/lib/firebase"),
               import("firebase/firestore"),
             ]);
             await setDoc(
-              doc(firestore, "vendorProfiles", result.vendorAddress),
+              doc(firestore, "vendorProfiles", address),
               {
                 displayName: user.displayName,
                 email: user.email ?? "",
@@ -173,12 +132,15 @@ export function CommitRevealPanel({ tender }: { tender: Tender }) {
             // The blockchain commit is already confirmed; profile storage is optional.
           }
         }
-        setTransactionStatus(`Commit confirmed: ${result.transactionHash}`);
+        setTransactionStatus(
+          `Bidder ${address} / Commitment ${result.commitmentHash} / Transaction ${result.transactionHash}`,
+        );
       }
       setSubmitted(true);
     } catch (error) {
       setTransactionStatus(
-        error instanceof Error ? error.message : "Blockchain transaction failed.",
+        (error instanceof Error && error.message.split(" (")[0]) ||
+          "Blockchain transaction failed.",
       );
     } finally {
       setIsSubmitting(false);
@@ -197,6 +159,29 @@ export function CommitRevealPanel({ tender }: { tender: Tender }) {
       </p>
 
       <div className="space-y-5">
+        {localDemo && (
+          <label className="block">
+            Local test bidder
+            <select
+              className="ml-2 rounded bg-card text-foreground p-2"
+              value={account}
+              onChange={(e) => {
+                setAccount(Number(e.target.value));
+                setSubmitted(false);
+                setTransactionStatus(null);
+                setSecret("");
+                setAmount("");
+              }}
+              disabled={isSubmitting}
+            >
+              {[1, 2, 3].map((n) => (
+                <option key={n} value={n}>
+                  Vendor {n}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <PanelField
           label="Financial Quote (₹ Lakhs)"
           value={amount}
@@ -219,17 +204,24 @@ export function CommitRevealPanel({ tender }: { tender: Tender }) {
           />
         )}
 
-        <div className="rounded-lg border border-dashed border-gov-deep-foreground/20 bg-gov-deep-foreground/5 p-4">
-          <p className="label-caps mb-2 text-gov-deep-foreground/40">Preimage (local only)</p>
-          <p className="hash-text mb-4 text-[11px] text-gov-deep-foreground/70">
-            {amount || secret ? buildPreimage(amount, secret).slice(0, 48) : "awaiting input"}
-          </p>
-          <p className="label-caps mb-2 text-gov-deep-foreground/40">Local preview only</p>
-          <p className="hash-text text-[11px] text-gov-trust">{hash || "—"}</p>
-        </div>
-
+        {!isReveal && (
+          <button
+            type="button"
+            disabled={submitted || isSubmitting}
+            className="text-sm underline"
+            onClick={() => setSecret(generateSecretSalt())}
+          >
+            Generate random secret
+          </button>
+        )}
+        {!isReveal && secret && (
+          <details>
+            <summary>Show secret to save for reveal</summary>
+            <code className="break-all">{secret}</code>
+          </details>
+        )}
         <button
-          disabled={!ready}
+          disabled={!ready || isSubmitting || submitted}
           onClick={() => void submitBid()}
           className="w-full rounded-lg bg-gov-accent py-3 text-sm font-semibold text-gov-accent-foreground transition-all hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
         >
@@ -239,14 +231,6 @@ export function CommitRevealPanel({ tender }: { tender: Tender }) {
               ? "Reveal Bid to Contract"
               : "Commit Bid to Ledger"}
         </button>
-
-        {submitted && !transactionStatus && (
-          <p className="rounded-lg bg-gov-trust/15 px-4 py-3 text-xs font-semibold text-gov-trust">
-            {isReveal
-              ? "Reveal accepted — digest matches the sealed commitment."
-              : "Commitment queued for the contract. Store your secret safely; without it you cannot reveal."}
-          </p>
-        )}
 
         {transactionStatus && (
           <p className="break-all rounded-lg bg-gov-trust/15 px-4 py-3 text-xs font-semibold text-gov-trust">

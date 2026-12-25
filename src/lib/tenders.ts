@@ -163,7 +163,8 @@ export function getTender(id: string): Tender | undefined {
 }
 
 export function formatCrore(lakhs: number): string {
-  return `₹${(lakhs / 100).toFixed(2)} Crores`;
+  if (lakhs < 100) return "\u20b9" + Math.round(lakhs * 100000).toLocaleString("en-IN");
+  return `₹${(lakhs / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 7 })} Crores`;
 }
 
 export function shortenAddress(address?: string): string {

@@ -1,7 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { AdminAccess } from "@/components/AdminAccess";
-import { createTenderAsAdmin, finalizeTenderAsAdmin, getOnChainTenders } from "@/lib/admin-server";
+import {
+  connectWallet,
+  createTenderOnChain,
+  awardTenderOnChain,
+  localDemo,
+} from "@/lib/blockchain";
+import { getOnChainTenders } from "@/lib/admin-server";
 import type { Tender } from "@/lib/tenders";
 
 export const Route = createFileRoute("/admin")({
@@ -45,21 +51,25 @@ function AdminTenderPage() {
 
   useEffect(() => {
     let active = true;
-    getOnChainTenders()
-      .then((tenders) => {
-        if (active) {
-          setPendingAwards(
-            tenders.filter((tender) => tender.phase === "evaluation" && tender.reveals > 0),
-          );
-        }
-      })
-      .catch(() => {
-        if (active) setPendingAwards([]);
-      })
-      .finally(() => {
-        if (active) setIsLoadingAwards(false);
-      });
+    const refresh = () =>
+      getOnChainTenders()
+        .then((tenders) => {
+          if (active) {
+            setPendingAwards(
+              tenders.filter((tender) => tender.phase === "evaluation" && tender.reveals > 0),
+            );
+          }
+        })
+        .catch(() => {
+          if (active) setPendingAwards([]);
+        })
+        .finally(() => {
+          if (active) setIsLoadingAwards(false);
+        });
+    void refresh();
+    const timer = window.setInterval(refresh, 5000);
     return () => {
+      window.clearInterval(timer);
       active = false;
     };
   }, [awardStatus]);
@@ -67,8 +77,8 @@ function AdminTenderPage() {
   async function awardTender(tender: Tender) {
     setAwardStatus(null);
     try {
-      const result = await finalizeTenderAsAdmin({ data: { tenderId: tender.id } });
-      setAwardStatus(`${tender.title} awarded. Transaction: ${result.transactionHash}`);
+      const hash = await awardTenderOnChain(tender.id);
+      setAwardStatus(`${tender.title} awarded. Transaction: ${hash}`);
     } catch (error) {
       setAwardStatus(error instanceof Error ? error.message : "Tender award failed.");
     }
@@ -85,7 +95,8 @@ function AdminTenderPage() {
     setIsSubmitting(true);
 
     try {
-      const result = await createTenderAsAdmin({ data: form });
+      const { signer } = await connectWallet(0);
+      const result = await createTenderOnChain(signer, form);
       setStatus(`Tender confirmed. Transaction: ${result.transactionHash}`);
       setForm(initialForm);
     } catch (submissionError) {
@@ -104,7 +115,10 @@ function AdminTenderPage() {
         <h2 className="mb-3 text-4xl font-bold">Create a Tender</h2>
         <p className="max-w-2xl text-muted-foreground">
           This form sends the tender metadata and its specification hash to the deployed smart
-          contract through the configured administrator service.
+          contract.{" "}
+          {localDemo
+            ? "Local test account 0 signs as administrator."
+            : "Use the deployment wallet to sign."}
         </p>
       </div>
 
@@ -115,9 +129,7 @@ function AdminTenderPage() {
               <p className="label-caps mb-2 text-gov-accent">Post-Reveal Actions</p>
               <h3 className="text-2xl font-bold">Award Pending Tenders</h3>
             </div>
-            <p className="text-sm text-muted-foreground">
-              Highest valid technically-qualified bid wins.
-            </p>
+            <p className="text-sm text-muted-foreground">Lowest valid revealed bid wins.</p>
           </div>
           {isLoadingAwards ? (
             <p className="text-sm text-muted-foreground">Checking pending awards…</p>
@@ -174,7 +186,7 @@ function AdminTenderPage() {
               required
             />
             <Field
-              label="Estimated budget (whole currency units)"
+              label="Estimated budget (whole INR)"
               value={form.estimatedBudget}
               onChange={(value) => updateField("estimatedBudget", value)}
               type="number"

@@ -101,12 +101,12 @@ function TenderDetail() {
               <p className="label-caps mb-3 text-gov-trust">Award Confirmed On-Chain</p>
               <h3 className="mb-2 text-2xl font-bold">Tender awarded successfully</h3>
               <p className="mb-6 text-sm text-muted-foreground">
-                The highest valid technically-qualified bid was selected by the smart contract.
+                The lowest valid revealed bid was selected by the smart contract.
               </p>
               <div className="grid gap-5 sm:grid-cols-2">
                 <Meta
                   label="Winning contractor"
-                  value={registeredWinnerName ?? "Registered Vendor"}
+                  value={registeredWinnerName ?? shortenAddress(tender.winner)}
                 />
                 <Meta label="Contractor wallet" value={shortenAddress(tender.winner)} />
                 <Meta label="Winning bid amount" value={formatCrore(tender.winningBidLakhs ?? 0)} />
@@ -118,14 +118,13 @@ function TenderDetail() {
           )}
 
           <section className="mt-12">
-            <h3 className="label-caps mb-6">Highest Bid Evaluation</h3>
+            <h3 className="label-caps mb-6">Lowest Bid Evaluation</h3>
             {valid.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-hairline bg-card p-8 text-sm text-muted-foreground">
-                No bids revealed yet. Financial quotes remain cryptographically sealed until the
-                reveal window opens on {tender.revealDeadline}.
+                No confirmed reveals for this tender.
               </div>
             ) : (
-              <div className="overflow-hidden rounded-2xl border border-hairline bg-card">
+              <div className="overflow-x-auto rounded-2xl border border-hairline bg-card">
                 <table className="w-full text-left">
                   <thead>
                     <tr className="label-caps bg-surface-strong/60 text-muted-foreground">
@@ -169,43 +168,45 @@ function TenderDetail() {
             )}
           </section>
 
-          <section className="mt-12">
-            <h3 className="label-caps mb-6">Milestone Payments</h3>
-            <div className="space-y-3">
-              {tender.milestones.map((m) => (
-                <div
-                  key={m.label}
-                  className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-hairline bg-card p-5"
-                >
-                  <div>
-                    <p className="text-sm font-semibold">{m.label}</p>
-                    <p className="label-caps mt-1 text-muted-foreground">
-                      {m.percent}% · {formatCrore(m.amountLakhs)}
-                    </p>
-                  </div>
-                  <span
-                    className={`label-caps rounded px-3 py-1 ${
-                      m.status === "released"
-                        ? "bg-gov-trust/10 text-gov-trust"
-                        : m.status === "verified"
-                          ? "bg-gov-accent/10 text-gov-accent"
-                          : "bg-surface-strong text-muted-foreground"
-                    }`}
+          {tender.milestones.length > 0 && (
+            <section className="mt-12">
+              <h3 className="label-caps mb-6">Milestone Payments</h3>
+              <div className="space-y-3">
+                {tender.milestones.map((m) => (
+                  <div
+                    key={m.label}
+                    className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-hairline bg-card p-5"
                   >
-                    {m.status === "released"
-                      ? "Payment Released"
-                      : m.status === "verified"
-                        ? "Inspector Verified"
-                        : "Pending"}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </section>
+                    <div>
+                      <p className="text-sm font-semibold">{m.label}</p>
+                      <p className="label-caps mt-1 text-muted-foreground">
+                        {m.percent}% · {formatCrore(m.amountLakhs)}
+                      </p>
+                    </div>
+                    <span
+                      className={`label-caps rounded px-3 py-1 ${
+                        m.status === "released"
+                          ? "bg-gov-trust/10 text-gov-trust"
+                          : m.status === "verified"
+                            ? "bg-gov-accent/10 text-gov-accent"
+                            : "bg-surface-strong text-muted-foreground"
+                      }`}
+                    >
+                      {m.status === "released"
+                        ? "Payment Released"
+                        : m.status === "verified"
+                          ? "Inspector Verified"
+                          : "Pending"}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
         </div>
 
         <aside className="sticky top-28 lg:col-span-4">
-          <CommitRevealPanel tender={tender} />
+          <CommitRevealPanel key={tender.id + tender.phase} tender={tender} />
         </aside>
       </div>
     </div>
