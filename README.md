@@ -2,6 +2,11 @@
 
 OpenTender is a hackathon prototype for sealed bidding on public works. A contractor commits to a price by submitting a hash. After bidding closes, the contractor reveals the amount and secret. The contract can then check the reveal against the original commitment before the award.
 
+## Contributors
+
+- [@suyashparulekar9890nova-netizen](https://github.com/suyashparulekar9890nova-netizen) — Original procurement platform and frontend integration.
+- [@CptVedant](https://github.com/CptVedant) — Multi-tender blockchain integration, interface improvements, tests and documentation.
+
 ## Editing OpenTender
 
 Start with the [editing guide](docs/EDITING.md) for common changes, file locations and checks. The [blockchain guide](docs/BLOCKCHAIN.md) maps each user action to its contract call and event.
