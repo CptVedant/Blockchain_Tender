@@ -1,7 +1,7 @@
 import { ethers } from "ethers";
 
 const LOCAL_CHAIN_ID = 31337n;
-const CONTRACT_ADDRESS = import.meta.env.VITE_CONTRACT_ADDRESS ?? "";
+const CONTRACT_ADDRESS = import.meta.env["VITE_CONTRACT_ADDRESS"] ?? "";
 
 const CONTRACT_ABI = [
   "function getTenderCount() view returns (uint256)",
@@ -98,7 +98,7 @@ export async function createTenderOnChain(
   const specHash = ethers.keccak256(
     ethers.toUtf8Bytes(`${input.title}${input.department}${input.estimatedBudget}`),
   );
-  const transaction = await contract.createTender(
+  const transaction = await contract.getFunction("createTender")(
     input.title,
     input.department,
     input.category,
@@ -136,7 +136,7 @@ export async function submitSealedBid(
   const bidderAddress = await signer.getAddress();
   const commitmentHash = computeCommitmentHash(tenderId, bidderAddress, bidAmount, secretSalt);
   const contract = getProcurementContract(signer);
-  const transaction = await contract.submitCommitment(
+  const transaction = await contract.getFunction("submitCommitment")(
     BigInt(tenderId),
     commitmentHash,
     technicalDocumentCid,
@@ -153,7 +153,11 @@ export async function revealSealedBid(
 ) {
   const salt = secretSalt.startsWith("0x") ? secretSalt : ethers.id(secretSalt);
   const contract = getProcurementContract(signer);
-  const transaction = await contract.revealBid(BigInt(tenderId), BigInt(bidAmount), salt);
+  const transaction = await contract.getFunction("revealBid")(
+    BigInt(tenderId),
+    BigInt(bidAmount),
+    salt,
+  );
   await transaction.wait();
   return transaction.hash;
 }

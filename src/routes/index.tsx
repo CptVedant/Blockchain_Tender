@@ -6,7 +6,7 @@ import { truncateHash } from "@/lib/commit-hash";
 
 const TITLE = "OpenTender — Transparent Public E-Procurement on Blockchain";
 const DESCRIPTION =
-  "Sealed-bid public tendering with a cryptographic commit-reveal protocol. Bids stay hidden until the deadline, the lowest valid bidder wins automatically, and every step is publicly auditable.";
+  "Explore sealed bidding for public works with sample tenders, commitment checks and award records.";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -24,7 +24,7 @@ const STEPS = [
   {
     n: "01",
     title: "Hash Submission",
-    body: "Contractors submit a SHA-256 hash of their bid and a secret key. The actual price remains hidden from all parties, including the tendering authority.",
+    body: "The demo server combines the bid amount, a secret and the bidder and tender identifiers. It submits the resulting hash to the contract.",
   },
   {
     n: "02",
@@ -38,8 +38,8 @@ const STEPS = [
   },
   {
     n: "04",
-    title: "Auto-Award",
-    body: "The lowest valid revealed bidder (L1) is awarded the contract by the smart contract itself. Human discretion during evaluation is zero.",
+    title: "Award",
+    body: "After the reveal window closes, an administrator requests finalization to identify the lowest valid bid.",
   },
 ];
 
@@ -58,9 +58,8 @@ function Index() {
               <span className="text-muted-foreground/70">Enforced by Code.</span>
             </h2>
             <p className="mb-8 max-w-xl text-lg text-muted-foreground">
-              A public works e-procurement system where financial bids are cryptographically locked
-              until the deadline — eliminating bid leaks, cartelisation, back-dated edits and
-              discretionary evaluation.
+              Follow a public works tender from sealed bids to a public award. Explore how
+              contractors commit to a price and reveal it after bidding closes.
             </p>
             <div className="flex flex-wrap gap-4">
               <Link
@@ -91,9 +90,9 @@ function Index() {
                 <div className="size-3 animate-pulse rounded-full bg-gov-trust" />
               </div>
               <div>
-                <p className="label-caps text-muted-foreground">Live Verification</p>
+                <p className="label-caps text-muted-foreground">Sample transaction</p>
                 <p className="font-mono text-sm font-medium">
-                  {truncateHash(LEDGER_EVENTS[0]?.txHash ?? "")} verified
+                  {truncateHash(LEDGER_EVENTS[0]?.txHash ?? "")}
                 </p>
               </div>
             </div>
@@ -104,9 +103,9 @@ function Index() {
       <section className="mx-auto max-w-7xl px-6 py-20">
         <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h3 className="mb-2 text-2xl font-bold">Active Tenders</h3>
+            <h3 className="mb-2 text-2xl font-bold">Sample Tenders</h3>
             <p className="text-muted-foreground">
-              Real-time status of current public procurement cycles.
+              Explore a sealed bid, a public reveal and a completed award.
             </p>
           </div>
           <Link
@@ -147,13 +146,7 @@ function Index() {
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-hairline p-8">
             <div>
               <h3 className="text-xl font-bold">Integrity Explorer</h3>
-              <p className="label-caps mt-1 text-muted-foreground">Real-time audit trail</p>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="size-2 rounded-full bg-gov-trust" />
-              <span className="label-caps font-mono text-muted-foreground">
-                Syncing with chain…
-              </span>
+              <p className="label-caps mt-1 text-muted-foreground">Sample audit trail</p>
             </div>
           </div>
           <div className="overflow-x-auto">
@@ -168,7 +161,10 @@ function Index() {
               </thead>
               <tbody className="font-mono text-sm">
                 {LEDGER_EVENTS.slice(0, 3).map((e) => (
-                  <tr key={e.txHash} className="border-b border-hairline transition-colors hover:bg-surface-strong/50">
+                  <tr
+                    key={e.txHash}
+                    className="border-b border-hairline transition-colors hover:bg-surface-strong/50"
+                  >
                     <td className="px-8 py-5 text-muted-foreground">{e.timestamp}</td>
                     <td className="px-8 py-5 font-semibold">{e.event}</td>
                     <td className="px-8 py-5 text-gov-accent">{truncateHash(e.txHash)}</td>
@@ -180,7 +176,7 @@ function Index() {
           </div>
           <div className="flex justify-center border-t border-hairline bg-surface-strong/60 p-6">
             <Link to="/ledger" className="label-caps text-gov-accent hover:underline">
-              View complete blockchain history
+              View sample ledger
             </Link>
           </div>
         </div>

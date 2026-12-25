@@ -6,7 +6,9 @@ export function AdminAccess({ children }: { children: React.ReactNode }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isSigningIn, setIsSigningIn] = useState(false);
-  const adminEmail = (import.meta.env.VITE_ADMIN_EMAIL ?? "admin@opentender.local").toLowerCase();
+  const adminEmail = (
+    import.meta.env["VITE_ADMIN_EMAIL"] ?? "admin@opentender.local"
+  ).toLowerCase();
 
   if (isLoading) {
     return (

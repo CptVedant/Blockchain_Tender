@@ -1,9 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { LEDGER_EVENTS } from "@/lib/tenders";
 
-const TITLE = "Public Ledger — Immutable Procurement Audit Trail | OpenTender";
-const DESCRIPTION =
-  "Every commit, reveal, award and milestone payment recorded as an immutable on-chain event. Citizens can verify that contracts went to the lowest valid bidder.";
+const TITLE = "Public Ledger — Sample Procurement Audit Trail | OpenTender";
+const DESCRIPTION = "Explore sample procurement events and transaction references.";
 
 export const Route = createFileRoute("/ledger")({
   head: () => ({
@@ -24,8 +23,7 @@ function LedgerPage() {
         <p className="label-caps mb-3 text-gov-accent">Citizen Audit Access</p>
         <h2 className="mb-3 text-4xl font-bold">Public Ledger</h2>
         <p className="max-w-2xl text-muted-foreground">
-          Append-only record of every protocol action. Entries cannot be edited or deleted by any
-          department, which makes back-dated evaluation changes structurally impossible.
+          These sample events illustrate how a public audit trail tracks bids and awards.
         </p>
       </div>
 
@@ -43,7 +41,10 @@ function LedgerPage() {
             </thead>
             <tbody className="text-sm">
               {LEDGER_EVENTS.map((e) => (
-                <tr key={e.txHash} className="border-b border-hairline transition-colors hover:bg-surface-strong/50">
+                <tr
+                  key={e.txHash}
+                  className="border-b border-hairline transition-colors hover:bg-surface-strong/50"
+                >
                   <td className="px-6 py-5 font-mono text-muted-foreground">{e.timestamp}</td>
                   <td className="px-6 py-5 font-mono font-semibold">{e.event}</td>
                   <td className="px-6 py-5 font-medium">{e.tenderRef}</td>

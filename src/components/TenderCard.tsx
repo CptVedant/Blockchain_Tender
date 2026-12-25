@@ -4,6 +4,7 @@ import { StatusChip } from "@/components/StatusChip";
 import { formatCrore, shortenAddress, type Tender } from "@/lib/tenders";
 
 export function TenderCard({ tender }: { tender: Tender }) {
+  const sample = !tender.id.startsWith("chain-");
   const awarded = tender.phase === "awarded";
   const l1 = tender.revealedBids
     .filter((b) => b.verified)
@@ -15,6 +16,24 @@ export function TenderCard({ tender }: { tender: Tender }) {
         ? tender.revealDeadlineTimestamp
         : undefined;
   const liveCountdown = useCountdown(deadlineTimestamp);
+  const showBid = tender.phase === "reveal" || tender.phase === "evaluation";
+  const lowestBid = l1
+    ? formatCrore(l1.amountLakhs)
+    : tender.reveals
+      ? "Unavailable"
+      : "No reveals yet";
+  let statusLabel = "Revealed bids";
+  let statusValue = `${tender.reveals} / ${tender.commits}`;
+  if (tender.phase === "evaluation") {
+    statusLabel = "Award status";
+    statusValue = "Awaiting admin";
+  } else if (liveCountdown) {
+    statusLabel = tender.phase === "commit" ? "Ends in" : "Reveal ends in";
+    statusValue = liveCountdown;
+  } else if (tender.phase === "commit") {
+    statusLabel = "Commit deadline";
+    statusValue = tender.commitDeadline;
+  }
 
   return (
     <div
@@ -25,27 +44,14 @@ export function TenderCard({ tender }: { tender: Tender }) {
       <div className="mb-6 flex items-start justify-between">
         <StatusChip phase={tender.phase} />
         <div className="text-right">
-          <p className="label-caps text-muted-foreground">
-            {tender.phase === "commit"
-              ? "Ends In"
-              : tender.phase === "reveal" || tender.phase === "evaluation"
-                ? tender.phase === "evaluation"
-                  ? "Award Status"
-                  : "Reveal Ends In"
-                : "Block Height"}
-          </p>
-          <p className="font-mono text-sm font-semibold">
-            {tender.phase === "commit"
-              ? (liveCountdown ?? tender.countdown)
-              : tender.phase === "reveal" || tender.phase === "evaluation"
-                ? tender.phase === "evaluation"
-                  ? "Awaiting admin"
-                  : (liveCountdown ?? `${tender.reveals} / ${tender.commits}`)
-                : `#${tender.blockHeight}`}
-          </p>
+          <p className="label-caps text-muted-foreground">{statusLabel}</p>
+          <p className="font-mono text-sm font-semibold">{statusValue}</p>
         </div>
       </div>
 
+      <p className="mb-1 text-xs text-muted-foreground">
+        {sample ? "Sample" : "On-chain"} / {tender.ref}
+      </p>
       <h3 className="mb-2 text-lg font-bold transition-colors group-hover:text-gov-accent">
         {tender.title}
       </h3>
@@ -54,17 +60,13 @@ export function TenderCard({ tender }: { tender: Tender }) {
       <div className="space-y-3 border-t border-hairline pt-4">
         <div className="flex justify-between text-xs">
           <span className="text-muted-foreground">
-            {awarded
-              ? "Winning Contractor"
-              : tender.phase === "reveal" || tender.phase === "evaluation"
-                ? "Current L1 Bid"
-                : "Estimated Budget"}
+            {awarded ? "Winning Contractor" : showBid ? "Current L1 Bid" : "Estimated Budget"}
           </span>
           <span className={`font-semibold ${tender.phase === "reveal" ? "text-gov-trust" : ""}`}>
             {awarded
               ? (tender.winnerName ?? shortenAddress(tender.winner))
-              : tender.phase === "reveal" && l1
-                ? formatCrore(l1.amountLakhs)
+              : showBid
+                ? lowestBid
                 : formatCrore(tender.budgetLakhs)}
           </span>
         </div>
@@ -78,12 +80,12 @@ export function TenderCard({ tender }: { tender: Tender }) {
           </span>
           <span className="font-mono font-semibold">
             {awarded
-              ? formatCrore(tender.winningBidLakhs ?? 0)
+              ? tender.winningBidLakhs == null
+                ? "Unavailable"
+                : formatCrore(tender.winningBidLakhs)
               : tender.phase === "reveal"
                 ? tender.revealDeadline
-                : tender.phase === "evaluation"
-                  ? "Finalize required"
-                  : `${tender.commits} Hashes`}
+                : tender.commits}
           </span>
         </div>
       </div>
@@ -99,13 +101,15 @@ export function TenderCard({ tender }: { tender: Tender }) {
               : "border border-hairline bg-surface-strong text-gov-deep hover:bg-gov-deep hover:text-gov-deep-foreground"
         }`}
       >
-        {tender.phase === "commit"
-          ? "Submit Secure Bid"
-          : tender.phase === "reveal"
-            ? "Reveal Bid Secret"
-            : tender.phase === "evaluation"
-              ? "Open Award Desk"
-              : "View Award Record"}
+        {sample
+          ? "View sample tender"
+          : tender.phase === "commit"
+            ? "Submit Secure Bid"
+            : tender.phase === "reveal"
+              ? "Reveal Bid Secret"
+              : tender.phase === "evaluation"
+                ? "Open Award Desk"
+                : "View Award Record"}
       </Link>
     </div>
   );

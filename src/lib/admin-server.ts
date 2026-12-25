@@ -1,4 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
+import type { Tender } from "./tenders";
+import { z } from "zod";
 import { ethers } from "ethers";
 
 const CONTRACT_ABI = [
@@ -11,26 +13,32 @@ const CONTRACT_ABI = [
   "function revealBid(uint256, uint256, bytes32)",
 ];
 
-type TenderInput = {
-  title: string;
-  department: string;
-  category: string;
-  estimatedBudget: string;
-  documentIpfsCid: string;
-  commitDurationSeconds: string;
-  revealDurationSeconds: string;
-};
+const requiredText = z.string().trim().min(1);
+const tenderInput = z.object({
+  title: requiredText,
+  department: requiredText,
+  category: requiredText,
+  estimatedBudget: requiredText,
+  documentIpfsCid: requiredText,
+  commitDurationSeconds: requiredText,
+  revealDurationSeconds: requiredText,
+});
+const tenderReference = z.object({ tenderId: requiredText });
+const bidInput = tenderReference.extend({ bidAmount: requiredText, secretSalt: z.string().min(1) });
 
 function getVendorContract() {
-  const privateKey = process.env.VENDOR_PRIVATE_KEY;
-  const contractAddress = process.env.VITE_CONTRACT_ADDRESS;
-  const rpcUrl = process.env.ADMIN_RPC_URL ?? "http://127.0.0.1:8545";
+  const privateKey = process.env["VENDOR_PRIVATE_KEY"];
+  const contractAddress = process.env["VITE_CONTRACT_ADDRESS"];
+  const rpcUrl = process.env["ADMIN_RPC_URL"] ?? "http://127.0.0.1:8545";
   if (!privateKey || !ethers.isAddress(contractAddress)) {
     throw new Error("VENDOR_PRIVATE_KEY or contract address is not configured.");
   }
   const provider = new ethers.JsonRpcProvider(rpcUrl);
   const signer = new ethers.Wallet(privateKey, provider);
-  return new ethers.Contract(contractAddress, CONTRACT_ABI, signer);
+  return {
+    contract: new ethers.Contract(contractAddress, CONTRACT_ABI, signer),
+    vendorAddress: signer.address,
+  };
 }
 
 function normalizeSalt(secretSalt: string) {
@@ -43,55 +51,50 @@ function getTenderNumber(tenderId: string) {
   return BigInt(id);
 }
 
-export const submitBidAsVendor = createServerFn({ method: "POST" }).handler(
-  async ({
-    data,
-  }: {
-    data: { tenderId: string; bidAmount: string; secretSalt: string; technicalDocumentCid: string };
-  }) => {
+export const submitBidAsVendor = createServerFn({ method: "POST" })
+  .inputValidator(bidInput.extend({ technicalDocumentCid: requiredText }))
+  .handler(async ({ data }) => {
     if (!data.bidAmount || !data.secretSalt || !data.technicalDocumentCid) {
       throw new Error("Bid amount, secret key, and technical document CID are required.");
     }
-    const contract = getVendorContract();
-    const vendorAddress = await contract.runner?.getAddress();
-    if (!vendorAddress) throw new Error("Vendor signer is unavailable.");
+    const { contract, vendorAddress } = getVendorContract();
     const salt = normalizeSalt(data.secretSalt);
     const encoded = ethers.solidityPacked(
       ["uint256", "address", "uint256", "bytes32"],
       [getTenderNumber(data.tenderId), vendorAddress, BigInt(data.bidAmount), salt],
     );
     const commitmentHash = ethers.keccak256(encoded);
-    const transaction = await contract.submitCommitment(
+    const transaction = await contract.getFunction("submitCommitment")(
       getTenderNumber(data.tenderId),
       commitmentHash,
       data.technicalDocumentCid,
     );
     const receipt = await transaction.wait();
     return { commitmentHash, transactionHash: receipt.hash, vendorAddress };
-  },
-);
+  });
 
-export const revealBidAsVendor = createServerFn({ method: "POST" }).handler(
-  async ({ data }: { data: { tenderId: string; bidAmount: string; secretSalt: string } }) => {
+export const revealBidAsVendor = createServerFn({ method: "POST" })
+  .inputValidator(bidInput)
+  .handler(async ({ data }) => {
     if (!data.bidAmount || !data.secretSalt) {
       throw new Error("Bid amount and the original secret key are required.");
     }
-    const contract = getVendorContract();
-    const transaction = await contract.revealBid(
+    const { contract } = getVendorContract();
+    const transaction = await contract.getFunction("revealBid")(
       getTenderNumber(data.tenderId),
       BigInt(data.bidAmount),
       normalizeSalt(data.secretSalt),
     );
     const receipt = await transaction.wait();
     return { transactionHash: receipt.hash };
-  },
-);
+  });
 
-export const createTenderAsAdmin = createServerFn({ method: "POST" }).handler(
-  async ({ data }: { data: TenderInput }) => {
-    const rpcUrl = process.env.ADMIN_RPC_URL ?? "http://127.0.0.1:8545";
-    const privateKey = process.env.ADMIN_PRIVATE_KEY;
-    const contractAddress = process.env.VITE_CONTRACT_ADDRESS;
+export const createTenderAsAdmin = createServerFn({ method: "POST" })
+  .inputValidator(tenderInput)
+  .handler(async ({ data }) => {
+    const rpcUrl = process.env["ADMIN_RPC_URL"] ?? "http://127.0.0.1:8545";
+    const privateKey = process.env["ADMIN_PRIVATE_KEY"];
+    const contractAddress = process.env["VITE_CONTRACT_ADDRESS"];
 
     if (!privateKey) {
       throw new Error("ADMIN_PRIVATE_KEY is not configured on the website server.");
@@ -100,18 +103,13 @@ export const createTenderAsAdmin = createServerFn({ method: "POST" }).handler(
       throw new Error("VITE_CONTRACT_ADDRESS is not configured on the website server.");
     }
 
-    const values = Object.values(data);
-    if (values.some((value) => typeof value !== "string" || value.trim() === "")) {
-      throw new Error("All tender fields are required.");
-    }
-
     const provider = new ethers.JsonRpcProvider(rpcUrl);
     const signer = new ethers.Wallet(privateKey, provider);
     const contract = new ethers.Contract(contractAddress, CONTRACT_ABI, signer);
     const specHash = ethers.keccak256(
       ethers.toUtf8Bytes(`${data.title}${data.department}${data.estimatedBudget}`),
     );
-    const transaction = await contract.createTender(
+    const transaction = await contract.getFunction("createTender")(
       data.title,
       data.department,
       data.category,
@@ -128,12 +126,11 @@ export const createTenderAsAdmin = createServerFn({ method: "POST" }).handler(
       transactionHash: receipt.hash,
       adminAddress: signer.address,
     };
-  },
-);
+  });
 
 export const getOnChainTenders = createServerFn({ method: "GET" }).handler(async () => {
-  const rpcUrl = process.env.ADMIN_RPC_URL ?? "http://127.0.0.1:8545";
-  const contractAddress = process.env.VITE_CONTRACT_ADDRESS;
+  const rpcUrl = process.env["ADMIN_RPC_URL"] ?? "http://127.0.0.1:8545";
+  const contractAddress = process.env["VITE_CONTRACT_ADDRESS"];
 
   if (!ethers.isAddress(contractAddress)) {
     return [];
@@ -141,12 +138,12 @@ export const getOnChainTenders = createServerFn({ method: "GET" }).handler(async
 
   const provider = new ethers.JsonRpcProvider(rpcUrl);
   const contract = new ethers.Contract(contractAddress, CONTRACT_ABI, provider);
-  const count = Number(await contract.getTenderCount());
-  const tenders = [];
+  const count = Number(await contract.getFunction("getTenderCount")());
+  const tenders: Tender[] = [];
   for (let id = 1; id <= count; id += 1) {
     const [tender, state] = await Promise.all([
-      contract.getTender(id),
-      contract.getTenderState(id),
+      contract.getFunction("getTender")(id),
+      contract.getFunction("getTenderState")(id),
     ]);
     const commitDeadline = Number(tender.commitDeadline);
     const revealDeadline = Number(tender.revealDeadline);
@@ -177,15 +174,13 @@ export const getOnChainTenders = createServerFn({ method: "GET" }).handler(async
       commitDeadlineTimestamp: commitDeadline,
       revealDeadlineTimestamp: revealDeadline,
       contractAddress,
-      winner: tender.winningVendor !== ethers.ZeroAddress ? tender.winningVendor : undefined,
-      winnerName:
-        tender.winningVendor !== ethers.ZeroAddress
-          ? (process.env.VENDOR_DISPLAY_NAME ?? "Registered Vendor")
-          : undefined,
-      winningBidLakhs:
-        tender.winningBidAmount > 0 ? Number(tender.winningBidAmount) / 100000 : undefined,
-      winningVendorAddress:
-        tender.winningVendor !== ethers.ZeroAddress ? tender.winningVendor : undefined,
+      ...(tender.winningVendor !== ethers.ZeroAddress && {
+        winner: tender.winningVendor,
+        winningVendorAddress: tender.winningVendor,
+      }),
+      ...(tender.winningBidAmount > 0 && {
+        winningBidLakhs: Number(tender.winningBidAmount) / 100000,
+      }),
       revealedBids: [],
       milestones: [],
     });
@@ -194,35 +189,43 @@ export const getOnChainTenders = createServerFn({ method: "GET" }).handler(async
   return tenders.reverse();
 });
 
-export const finalizeTenderAsAdmin = createServerFn({ method: "POST" }).handler(
-  async ({ data }: { data: { tenderId: string } }) => {
-    const privateKey = process.env.ADMIN_PRIVATE_KEY;
-    const contractAddress = process.env.VITE_CONTRACT_ADDRESS;
-    const rpcUrl = process.env.ADMIN_RPC_URL ?? "http://127.0.0.1:8545";
+export const finalizeTenderAsAdmin = createServerFn({ method: "POST" })
+  .inputValidator(tenderReference)
+  .handler(async ({ data }) => {
+    const privateKey = process.env["ADMIN_PRIVATE_KEY"];
+    const contractAddress = process.env["VITE_CONTRACT_ADDRESS"];
+    const rpcUrl = process.env["ADMIN_RPC_URL"] ?? "http://127.0.0.1:8545";
     if (!privateKey || !ethers.isAddress(contractAddress)) {
       throw new Error("Admin blockchain configuration is incomplete.");
     }
     const provider = new ethers.JsonRpcProvider(rpcUrl);
     const signer = new ethers.Wallet(privateKey, provider);
     const contract = new ethers.Contract(contractAddress, CONTRACT_ABI, signer);
-    const transaction = await contract.finalizeTender(BigInt(data.tenderId.replace("chain-", "")));
+    const transaction = await contract.getFunction("finalizeTender")(
+      BigInt(data.tenderId.replace("chain-", "")),
+    );
     const receipt = await transaction.wait();
     return { transactionHash: receipt.hash };
-  },
-);
+  });
 
 export const getChainStatus = createServerFn({ method: "GET" }).handler(async () => {
-  const rpcUrl = process.env.ADMIN_RPC_URL ?? "http://127.0.0.1:8545";
+  const rpcUrl = process.env["ADMIN_RPC_URL"] ?? "http://127.0.0.1:8545";
+  if (!process.env["VITE_CONTRACT_ADDRESS"] && !process.env["ADMIN_RPC_URL"]) return null;
   const provider = new ethers.JsonRpcProvider(rpcUrl);
-  const [blockNumber, block] = await Promise.all([
-    provider.getBlockNumber(),
-    provider.getBlock("latest"),
-  ]);
-
-  return {
-    blockNumber,
-    blockTimestamp: block?.timestamp ?? Math.floor(Date.now() / 1000),
-  };
+  try {
+    const [network, block] = await Promise.all([
+      provider.getNetwork(),
+      provider.getBlock("latest"),
+    ]);
+    if (!block) return null;
+    return {
+      chainId: network.chainId.toString(),
+      blockNumber: block.number,
+      blockTimestamp: block.timestamp,
+    };
+  } finally {
+    provider.destroy();
+  }
 });
 
 function formatDate(timestamp: number) {

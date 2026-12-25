@@ -57,7 +57,9 @@ export function CommitRevealPanel({ tender }: { tender: Tender }) {
       );
     }
 
-    const adminEmail = (import.meta.env.VITE_ADMIN_EMAIL ?? "admin@opentender.local").toLowerCase();
+    const adminEmail = (
+      import.meta.env["VITE_ADMIN_EMAIL"] ?? "admin@opentender.local"
+    ).toLowerCase();
     const isAdmin = user?.email?.toLowerCase() === adminEmail;
 
     async function finalize() {

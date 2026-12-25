@@ -3,8 +3,7 @@ import { useEffect, useState } from "react";
 import { buildPreimage, computeCommitment } from "@/lib/commit-hash";
 
 const TITLE = "Verify Commitment Hash — Independent Bid Check | OpenTender";
-const DESCRIPTION =
-  "Recompute any sealed bid commitment locally and compare it against the hash locked on-chain. Anyone can verify a reveal without trusting the tendering authority.";
+const DESCRIPTION = "Compare a sample SHA-256 commitment with a hash computed locally.";
 
 export const Route = createFileRoute("/verify")({
   head: () => ({
@@ -45,15 +44,20 @@ function VerifyPage() {
     <div className="mx-auto max-w-4xl px-6 py-16">
       <div className="mb-10 border-b border-hairline pb-8">
         <p className="label-caps mb-3 text-gov-accent">Independent Verification</p>
-        <h2 className="mb-3 text-4xl font-bold">Verify a Commitment Hash</h2>
+        <h2 className="mb-3 text-4xl font-bold">Verify a Sample Commitment</h2>
         <p className="max-w-2xl text-muted-foreground">
-          Enter a revealed bid amount and its secret to recompute the commitment in your own
-          browser. If the digest matches the one locked on-chain, the reveal is honest.
+          Enter a sample amount and secret to calculate a SHA-256 hash in your browser. The
+          connected vendor portal uses a different format (Keccak-256).
         </p>
       </div>
 
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-        <Field label="Revealed Bid Amount (₹ Lakhs)" value={amount} onChange={setAmount} placeholder="485" />
+        <Field
+          label="Revealed Bid Amount (₹ Lakhs)"
+          value={amount}
+          onChange={setAmount}
+          placeholder="485"
+        />
         <Field label="Secret Salt" value={secret} onChange={setSecret} placeholder="xyz123" />
       </div>
 
@@ -77,9 +81,7 @@ function VerifyPage() {
         {trimmedExpected && computed && (
           <div
             className={`mt-6 rounded-xl px-4 py-3 text-sm font-semibold ${
-              match
-                ? "bg-gov-trust/10 text-gov-trust"
-                : "bg-destructive/10 text-destructive"
+              match ? "bg-gov-trust/10 text-gov-trust" : "bg-destructive/10 text-destructive"
             }`}
           >
             {match
