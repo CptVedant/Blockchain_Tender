@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { ethers } from "ethers";
-import { CONTRACT_ABI } from "./blockchain";
-import type { Tender } from "./tenders";
+import { CONTRACT_ABI } from "./abi";
+import type { Tender } from "@/lib/tenders";
 
 function connection() {
   const address = process.env["VITE_CONTRACT_ADDRESS"];

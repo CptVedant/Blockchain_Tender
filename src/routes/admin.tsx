@@ -1,14 +1,11 @@
+import { DEFAULT_COMMIT_SECONDS, DEFAULT_REVEAL_SECONDS, REFRESH_MS } from "@/config/demo";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { AdminAccess } from "@/components/AdminAccess";
-import {
-  connectWallet,
-  createTenderOnChain,
-  awardTenderOnChain,
-  localDemo,
-} from "@/lib/blockchain";
-import { getOnChainTenders } from "@/lib/admin-server";
-import type { Tender } from "@/lib/tenders";
+import { createTenderOnChain, awardTenderOnChain } from "@/blockchain/transactions";
+import { connectWallet, localDemo } from "@/blockchain/wallet";
+import { getOnChainTenders } from "@/blockchain/queries";
+import type { Tender, TenderForm } from "@/lib/tenders";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({
@@ -20,24 +17,14 @@ export const Route = createFileRoute("/admin")({
   component: AdminTenderPage,
 });
 
-type TenderForm = {
-  title: string;
-  department: string;
-  category: string;
-  estimatedBudget: string;
-  documentIpfsCid: string;
-  commitDurationSeconds: string;
-  revealDurationSeconds: string;
-};
-
 const initialForm: TenderForm = {
   title: "",
   department: "",
   category: "",
   estimatedBudget: "",
   documentIpfsCid: "",
-  commitDurationSeconds: "120",
-  revealDurationSeconds: "120",
+  commitDurationSeconds: String(DEFAULT_COMMIT_SECONDS),
+  revealDurationSeconds: String(DEFAULT_REVEAL_SECONDS),
 };
 
 function AdminTenderPage() {
@@ -67,7 +54,7 @@ function AdminTenderPage() {
           if (active) setIsLoadingAwards(false);
         });
     void refresh();
-    const timer = window.setInterval(refresh, 5000);
+    const timer = window.setInterval(refresh, REFRESH_MS);
     return () => {
       window.clearInterval(timer);
       active = false;

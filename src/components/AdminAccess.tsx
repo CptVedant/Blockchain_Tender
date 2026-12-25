@@ -1,4 +1,4 @@
-import { localDemo } from "@/lib/blockchain";
+import { localDemo } from "@/blockchain/wallet";
 import { useState } from "react";
 import { useFirebaseAuth } from "@/hooks/useFirebaseAuth";
 

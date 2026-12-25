@@ -1,11 +1,13 @@
+import { REFRESH_MS } from "@/config/demo";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { CommitRevealPanel } from "@/components/CommitRevealPanel";
 import { PhaseRail } from "@/components/PhaseRail";
 import { StatusChip } from "@/components/StatusChip";
-import { getOnChainTenders } from "@/lib/admin-server";
-import { formatCrore, getTender, shortenAddress } from "@/lib/tenders";
+import { getOnChainTenders } from "@/blockchain/queries";
+import { getTender } from "@/content/samples";
+import { formatCrore, shortenAddress } from "@/lib/tenders";
 
 export const Route = createFileRoute("/tenders/$tenderId")({
   loader: async ({ params }) => {
@@ -44,7 +46,7 @@ function TenderDetail() {
     if (!tender.id.startsWith("chain-")) return;
     const refresh = window.setInterval(() => {
       void router.invalidate();
-    }, 5000);
+    }, REFRESH_MS);
     return () => window.clearInterval(refresh);
   }, [router, tender.id]);
 

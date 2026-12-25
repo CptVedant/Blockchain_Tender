@@ -1,14 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { parseUnits } from "ethers";
 import { useFirebaseAuth } from "@/hooks/useFirebaseAuth";
-import {
-  connectWallet,
-  localDemo,
-  submitSealedBid,
-  revealSealedBid,
-  generateSecretSalt,
-} from "@/lib/blockchain";
+import { VENDOR_ACCOUNTS } from "@/config/demo";
+import { connectWallet, localDemo } from "@/blockchain/wallet";
+import { submitSealedBid, revealSealedBid } from "@/blockchain/transactions";
+import { generateSecretSalt, quoteInRupees } from "@/blockchain/hashes";
 import type { Tender } from "@/lib/tenders";
 
 export function CommitRevealPanel({ tender }: { tender: Tender }) {
@@ -16,7 +12,7 @@ export function CommitRevealPanel({ tender }: { tender: Tender }) {
   const [amount, setAmount] = useState("");
   const [secret, setSecret] = useState("");
   const [technicalDocumentCid, setTechnicalDocumentCid] = useState("");
-  const [account, setAccount] = useState(1);
+  const [account, setAccount] = useState(VENDOR_ACCOUNTS[0] ?? 1);
   const [submitted, setSubmitted] = useState(false);
   const { user, isLoading } = useFirebaseAuth();
   const [transactionStatus, setTransactionStatus] = useState<string | null>(null);
@@ -98,7 +94,7 @@ export function CommitRevealPanel({ tender }: { tender: Tender }) {
     setIsSubmitting(true);
     setTransactionStatus(null);
     try {
-      const value = parseUnits(amount.trim(), 5);
+      const value = quoteInRupees(amount);
       if (value <= 0n) throw new Error("Enter a positive quote in lakhs.");
       const { signer, address } = await connectWallet(account);
       const id = tender.id.slice(6);
@@ -174,7 +170,7 @@ export function CommitRevealPanel({ tender }: { tender: Tender }) {
               }}
               disabled={isSubmitting}
             >
-              {[1, 2, 3].map((n) => (
+              {VENDOR_ACCOUNTS.map((n) => (
                 <option key={n} value={n}>
                   Vendor {n}
                 </option>

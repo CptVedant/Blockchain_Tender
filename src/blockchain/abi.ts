@@ -1,0 +1,15 @@
+export const CONTRACT_ABI = [
+  "function getTenderCount() view returns (uint256)",
+  "function getTender(uint256) view returns (tuple(uint256 id, string title, string department, string category, uint256 estimatedBudget, string documentIpfsCid, bytes32 specHash, address admin, uint256 commitDeadline, uint256 revealDeadline, uint256 createdAt, address winningVendor, uint256 winningBidAmount, uint256 totalBidsCommitted, uint256 totalBidsRevealed))",
+  "function getTenderState(uint256) view returns (uint8)",
+  "function finalizeTender(uint256)",
+  "function authority() view returns (address)",
+  "function bids(uint256, address) view returns (bytes32 commitment, string documentCid, uint256 amount)",
+  "event TenderCreated(uint256 indexed id)",
+  "event BidCommitted(uint256 indexed id, address indexed vendor, bytes32 commitment)",
+  "event BidRevealed(uint256 indexed id, address indexed vendor, uint256 amount)",
+  "event TenderAwarded(uint256 indexed id, address indexed vendor, uint256 amount)",
+  "function createTender(string, string, string, uint256, string, bytes32, uint256, uint256) returns (uint256)",
+  "function submitCommitment(uint256, bytes32, string)",
+  "function revealBid(uint256, uint256, bytes32)",
+];

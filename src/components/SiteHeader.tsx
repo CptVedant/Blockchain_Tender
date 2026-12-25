@@ -1,6 +1,7 @@
+import { REFRESH_MS } from "@/config/demo";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { getChainStatus } from "@/lib/admin-server";
+import { getChainStatus } from "@/blockchain/queries";
 
 const NAV = [
   { to: "/tenders", label: "Current Tenders" },
@@ -26,7 +27,7 @@ export function SiteHeader() {
       }
     };
     void refresh();
-    const timer = window.setInterval(refresh, 5000);
+    const timer = window.setInterval(refresh, REFRESH_MS);
     return () => {
       active = false;
       window.clearInterval(timer);

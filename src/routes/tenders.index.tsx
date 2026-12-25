@@ -1,8 +1,10 @@
+import { REFRESH_MS } from "@/config/demo";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { TenderCard } from "@/components/TenderCard";
-import { getOnChainTenders } from "@/lib/admin-server";
-import { formatCrore, TENDERS, type Phase } from "@/lib/tenders";
+import { getOnChainTenders } from "@/blockchain/queries";
+import { TENDERS } from "@/content/samples";
+import { formatCrore, type Phase } from "@/lib/tenders";
 
 const TITLE = "Tender Registry — Public Works Contracts | OpenTender";
 const DESCRIPTION =
@@ -44,7 +46,7 @@ function TenderRegistry() {
   useEffect(() => {
     const refresh = window.setInterval(() => {
       void router.invalidate();
-    }, 5000);
+    }, REFRESH_MS);
     return () => window.clearInterval(refresh);
   }, [router]);
   const search = query.trim().toLowerCase();

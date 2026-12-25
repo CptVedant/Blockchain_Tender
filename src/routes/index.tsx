@@ -1,8 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import protocolVisual from "@/assets/protocol-visual.jpg";
 import { TenderCard } from "@/components/TenderCard";
-import { LEDGER_EVENTS, TENDERS } from "@/lib/tenders";
-import { truncateHash } from "@/lib/commit-hash";
+import { LEDGER_EVENTS, TENDERS } from "@/content/samples";
+import { truncateHash } from "@/lib/tenders";
+
+import { HERO, STEPS } from "@/content/home";
 
 const TITLE = "OpenTender — Transparent Public E-Procurement on Blockchain";
 const DESCRIPTION =
@@ -20,29 +22,6 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
-const STEPS = [
-  {
-    n: "01",
-    title: "Hash Submission",
-    body: "The bidder's browser combines the bid amount, a secret and the bidder and tender identifiers. It submits the resulting hash to the contract.",
-  },
-  {
-    n: "02",
-    title: "Immutable Locking",
-    body: "The smart contract locks the submission window at the deadline. No new bids, withdrawals or back-dated modifications can occur.",
-  },
-  {
-    n: "03",
-    title: "Public Reveal",
-    body: "Contractors upload their raw bid amount and secret. The protocol verifies it against the commitment locked on-chain earlier.",
-  },
-  {
-    n: "04",
-    title: "Award",
-    body: "After the reveal window closes, an administrator requests finalization to identify the lowest valid bid.",
-  },
-];
-
 function Index() {
   return (
     <>
@@ -50,17 +29,14 @@ function Index() {
         <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-16 px-6 lg:grid-cols-2">
           <div>
             <span className="label-caps mb-6 inline-block rounded-full bg-gov-accent/10 px-3 py-1 text-gov-accent">
-              Sealed-Bid Procurement Protocol
+              {HERO.label}
             </span>
             <h2 className="mb-6 text-5xl font-bold leading-[1.1]">
-              Integrity by Design,
+              {HERO.headline}
               <br />
-              <span className="text-muted-foreground/70">Enforced by Code.</span>
+              <span className="text-muted-foreground/70">{HERO.secondLine}</span>
             </h2>
-            <p className="mb-8 max-w-xl text-lg text-muted-foreground">
-              Follow a public works tender from sealed bids to a public award. Explore how
-              contractors commit to a price and reveal it after bidding closes.
-            </p>
+            <p className="mb-8 max-w-xl text-lg text-muted-foreground">{HERO.description}</p>
             <div className="flex flex-wrap gap-4">
               <Link
                 to="/tenders"

@@ -2,6 +2,10 @@
 
 OpenTender is a hackathon prototype for sealed bidding on public works. A contractor commits to a price by submitting a hash. After bidding closes, the contractor reveals the amount and secret. The contract can then check the reveal against the original commitment before the award.
 
+## Editing OpenTender
+
+Start with the [editing guide](docs/EDITING.md) for common changes, file locations and checks. The [blockchain guide](docs/BLOCKCHAIN.md) maps each user action to its contract call and event.
+
 ## Run a local blockchain
 
 Use Node.js 22.13+ and npm. From the project directory, start a disposable Hardhat network in one terminal.
@@ -31,9 +35,9 @@ Each run of `dev:chain` deploys a new contract. Restarting the node clears its i
 
 ## How it works
 
-- [Browser transactions](src/lib/blockchain.ts) convert lakhs to whole rupees using five decimal places. The commitment is Keccak-256 over the packed tender ID, bidder address, rupee amount and 32-byte salt. A 32-byte hex secret is used directly. Other strings are hashed as UTF-8. Only the digest and technical document reference are sent at commit time.
+- [Browser transactions](src/blockchain/hashes.ts) convert lakhs to whole rupees using five decimal places. The commitment is Keccak-256 over the packed tender ID, bidder address, rupee amount and 32-byte salt. A 32-byte hex secret is used directly. Other strings are hashed as UTF-8. Only the digest and technical document reference are sent at commit time.
 - Solidity enforces the deadlines, one commitment per vendor per tender, and authority-only creation and finalization. An invalid reveal reverts and can be retried inside the window. The lowest valid quote wins. Equal quotes favor the first confirmed reveal. A tender with no valid reveals stays unawarded.
-- [Server reads](src/lib/admin-server.ts) use contract state and logs at the same block. The public ledger reads contract events when connected. The home page illustrates the workflow with samples.
+- [Server reads](src/blockchain/queries.ts) use contract state and logs at the same block. The public ledger reads contract events when connected. The home page illustrates the workflow with samples.
 - The original [single-tender example](contracts/TenderCommitReveal.sol) is separate. The integrated contract covers procurement through award. Milestone payments are illustrative sample data.
 
 ## Optional configuration

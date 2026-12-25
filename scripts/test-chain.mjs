@@ -2,12 +2,8 @@ import assert from "node:assert/strict";
 import hardhat from "hardhat";
 import { BrowserProvider, Contract } from "ethers";
 import { deploy } from "./contract.mjs";
-import {
-  CONTRACT_ABI,
-  computeCommitmentHash,
-  saltBytes,
-  specificationHash,
-} from "../src/lib/blockchain.ts";
+import { CONTRACT_ABI } from "../src/blockchain/abi.ts";
+import { computeCommitmentHash, saltBytes, specificationHash } from "../src/blockchain/hashes.ts";
 
 const provider = new BrowserProvider(hardhat.network.provider);
 await provider.send("evm_setIntervalMining", [0]);

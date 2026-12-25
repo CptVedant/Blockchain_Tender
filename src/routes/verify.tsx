@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { computeCommitmentHash } from "@/lib/blockchain";
-import { parseUnits } from "ethers";
+import { computeCommitmentHash, quoteInRupees } from "@/blockchain/hashes";
 
 const TITLE = "Verify Commitment Hash — Independent Bid Check | OpenTender";
 const DESCRIPTION = "Compare a Keccak-256 commitment with a hash computed locally.";
@@ -30,7 +29,7 @@ function VerifyPage() {
       computed = computeCommitmentHash(
         id.trim().replace(/^(chain-|ONCHAIN-)/i, ""),
         vendor.trim(),
-        parseUnits(amount.trim(), 5),
+        quoteInRupees(amount),
         secret,
       );
     } catch {

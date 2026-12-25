@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { getChainEvents } from "@/lib/admin-server";
-import { LEDGER_EVENTS } from "@/lib/tenders";
+import { getChainEvents } from "@/blockchain/queries";
+import { LEDGER_EVENTS } from "@/content/samples";
 
 const TITLE = "Public Ledger — Procurement Audit Trail | OpenTender";
 const DESCRIPTION = "Explore procurement events and transaction references.";
